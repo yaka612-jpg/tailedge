@@ -14,7 +14,7 @@ from typing import Any
 from .backtest import run_backtest
 from .coingecko import PRESET_TOKENS, CoinGeckoMarketClient, DataSourceError
 from .config import BASE_DIR, Settings
-from .lp_engine import simulate_lp_position
+from .lp_engine import optimize_lp_range, simulate_lp_position
 from .solana_exec import SolanaExecutionClient, is_valid_solana_address
 from .store import PaperLogStore
 
@@ -145,10 +145,16 @@ class TailEdgeApp:
                 fee_tier_pct=fee_tier_pct,
                 pool_tvl_usd=tvl_usd,
             )
+            optimizer = optimize_lp_range(
+                candles=candles,
+                capital_usd=capital,
+                fee_tier_pct=fee_tier_pct,
+                pool_tvl_usd=tvl_usd,
+            )
         except ValueError as exc:
             return 400, {"error": str(exc)}
 
-        return 200, {"pool": pool, "timeframe": timeframe, "lp": result}
+        return 200, {"pool": pool, "timeframe": timeframe, "lp": result, "optimizer": optimizer}
 
     def handle_create_paper_position(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         kind = str(body.get("kind", "trade")).strip().lower()

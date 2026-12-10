@@ -160,3 +160,43 @@ def simulate_lp_position(
         },
         "series": series,
     }
+
+
+def optimize_lp_range(
+    candles: list[dict[str, float]],
+    capital_usd: float = 1000.0,
+    fee_tier_pct: float = 0.25,
+    pool_tvl_usd: float = 1_000_000.0,
+) -> dict[str, Any]:
+    """Grid-search 7 CLMM widths on real OHLCV to find the optimal Fee-vs-IL frontier."""
+    candidates = [5.0, 10.0, 15.0, 25.0, 35.0, 50.0, 0.0]
+    frontier: list[dict[str, Any]] = []
+    for rng in candidates:
+        sim = simulate_lp_position(
+            candles=candles,
+            capital_usd=capital_usd,
+            range_pct=rng,
+            fee_tier_pct=fee_tier_pct,
+            pool_tvl_usd=pool_tvl_usd,
+        )
+        s = sim["summary"]
+        frontier.append(
+            {
+                "range_pct": rng,
+                "label": "Full Range" if rng == 0.0 else f"±{int(rng)}%",
+                "time_in_range_pct": s["time_in_range_pct"],
+                "cumulative_fees_usd": s["cumulative_fees_usd"],
+                "impermanent_loss_usd": s["impermanent_loss_usd"],
+                "net_lp_value_usd": s["net_lp_value_usd"],
+                "net_lp_return_pct": s["net_lp_return_pct"],
+                "lp_vs_hodl_5050_usd": s["lp_vs_hodl_5050_usd"],
+                "fees_offset_il": s["fees_offset_il"],
+            }
+        )
+    best = max(frontier, key=lambda r: r["net_lp_value_usd"])
+    return {
+        "optimal_range_pct": best["range_pct"],
+        "optimal_label": best["label"],
+        "optimal_net_return_pct": best["net_lp_return_pct"],
+        "frontier": frontier,
+    }

@@ -104,7 +104,9 @@
             <div class="kpi"><div class="kpi-label">Execution Drag</div><div class="kpi-val warn-ink" id="btDrag">—</div></div>
             <div class="kpi"><div class="kpi-label">HODL Benchmark</div><div class="kpi-val" id="btHodlRet">—</div></div>
             <div class="kpi"><div class="kpi-label">Max Drawdown</div><div class="kpi-val neg" id="btMaxDd">—</div></div>
-            <div class="kpi"><div class="kpi-label">Sharpe / Trades</div><div class="kpi-val" id="btSharpe">—</div></div>
+            <div class="kpi"><div class="kpi-label">Sharpe / Sortino</div><div class="kpi-val" id="btSharpe">—</div></div>
+            <div class="kpi"><div class="kpi-label">95% VaR / CVaR</div><div class="kpi-val neg" id="btVarCvar" style="font-size:1.0rem;">—</div></div>
+            <div class="kpi"><div class="kpi-label">Half-Kelly Sizing</div><div class="kpi-val pos" id="btKelly">—</div></div>
           </div>
 
           <div class="chart-wrap">
@@ -177,8 +179,11 @@
           </label>
           <label class="muted">Price Range
             <select id="lpRange" class="select" style="margin-left:4px;">
+              <option value="5">Ultra-Tight (±5%)</option>
               <option value="10">Tight (±10%)</option>
+              <option value="15">Focused (±15%)</option>
               <option value="25" selected>Balanced (±25%)</option>
+              <option value="35">Moderate (±35%)</option>
               <option value="50">Wide (±50%)</option>
               <option value="0">Full Range (0 → ∞)</option>
             </select>
@@ -213,6 +218,19 @@
             <span id="lpBoundsText" class="mono"></span>
           </div>
           <svg id="lpChartSvg" viewBox="0 0 960 250" width="100%" height="250"></svg>
+        </div>
+
+        <div style="margin-top:16px;">
+          <div class="row-flex" style="justify-content:space-between;margin-bottom:6px;">
+            <h3 style="margin:0;">CLMM Optimal Range Frontier (Click any width to apply)</h3>
+            <span id="lpOptimalBadge" class="tag"></span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Range Width</th><th>Time In Range</th><th>Est. Fees ($)</th><th>Impermanent Loss</th><th>Net LP Return</th><th>vs HODL 50/50</th></tr></thead>
+              <tbody id="lpFrontierBody"></tbody>
+            </table>
+          </div>
         </div>
 
         <div class="attribution">

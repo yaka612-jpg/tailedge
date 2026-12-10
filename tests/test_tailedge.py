@@ -13,7 +13,7 @@ from tailedge.app import TailEdgeApp, make_handler
 from tailedge.backtest import run_backtest
 from tailedge.coingecko import SOL_MINT, CoinGeckoMarketClient
 from tailedge.config import Settings
-from tailedge.lp_engine import simulate_lp_position
+from tailedge.lp_engine import optimize_lp_range, simulate_lp_position
 from tailedge.store import PaperLogStore
 
 
@@ -144,6 +144,9 @@ class QuantEngineUnitTests(unittest.TestCase):
         self.assertTrue(crash["summary"]["slippage_guard_breached"])
         self.assertGreaterEqual(crash["summary"]["stop_loss_triggers"], 1)
         self.assertTrue(any(t["side"] == "STOP_LOSS" for t in crash["trades"]))
+        self.assertGreaterEqual(crash["summary"]["cvar_95_pct"], crash["summary"]["var_95_pct"])
+        self.assertGreaterEqual(crash["summary"]["half_kelly_pct"], 0.0)
+        self.assertLessEqual(crash["summary"]["half_kelly_pct"], 50.0)
 
     def test_clmm_and_full_range_impermanent_loss_math(self) -> None:
         # Exact theoretical full-range IL at 2x price move: 2*sqrt(2)/(1+2) - 1 = -5.719%
@@ -170,6 +173,15 @@ class QuantEngineUnitTests(unittest.TestCase):
         self.assertEqual(bounded["summary"]["range_status"], "below_range_100pct_token")
         self.assertLess(bounded["summary"]["impermanent_loss_usd"], 0.0)
         self.assertGreater(bounded["summary"]["cumulative_fees_usd"], 0.0)
+
+        opt = optimize_lp_range(
+            candles=_synthetic_candles([100.0, 105.0, 96.0, 102.0, 98.0], vol=1_500_000.0),
+            capital_usd=1000.0,
+            fee_tier_pct=0.25,
+            pool_tvl_usd=500_000.0,
+        )
+        self.assertEqual(len(opt["frontier"]), 7)
+        self.assertIn(opt["optimal_range_pct"], [5.0, 10.0, 15.0, 25.0, 35.0, 50.0, 0.0])
 
 
 class _FakeSocket:

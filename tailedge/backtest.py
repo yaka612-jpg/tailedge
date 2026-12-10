@@ -62,14 +62,17 @@ def _max_drawdown_pct(curve: list[float]) -> float:
     return round(max_dd, 2)
 
 
-def _sharpe_ratio(curve: list[float], periods_per_year: float = 365.0) -> float:
-    if len(curve) < 3:
-        return 0.0
+def _bar_returns(curve: list[float]) -> list[float]:
     rets: list[float] = []
     for i in range(1, len(curve)):
         prev = curve[i - 1]
         if prev > 0:
             rets.append((curve[i] - prev) / prev)
+    return rets
+
+
+def _sharpe_ratio(curve: list[float], periods_per_year: float = 365.0) -> float:
+    rets = _bar_returns(curve)
     if len(rets) < 2:
         return 0.0
     mean_r = sum(rets) / len(rets)
@@ -78,6 +81,63 @@ def _sharpe_ratio(curve: list[float], periods_per_year: float = 365.0) -> float:
     if std == 0:
         return 0.0
     return round((mean_r / std) * math.sqrt(periods_per_year), 2)
+
+
+def _quant_risk_metrics(
+    curve: list[float],
+    capital_usd: float,
+    trade_returns: list[float],
+    periods_per_year: float = 365.0,
+) -> dict[str, float]:
+    """Compute Sortino Ratio, 95% Historical VaR / CVaR (Expected Shortfall), and Half-Kelly sizing."""
+    rets = _bar_returns(curve)
+    if len(rets) < 2:
+        return {
+            "sortino_ratio": 0.0,
+            "var_95_pct": 0.0,
+            "var_95_usd": 0.0,
+            "cvar_95_pct": 0.0,
+            "cvar_95_usd": 0.0,
+            "half_kelly_pct": 0.0,
+        }
+
+    mean_r = sum(rets) / len(rets)
+    downside_sq = [min(0.0, r) ** 2 for r in rets]
+    downside_dev = math.sqrt(sum(downside_sq) / len(rets))
+    sortino = round((mean_r / downside_dev) * math.sqrt(periods_per_year), 2) if downside_dev > 0 else 0.0
+
+    # Historical 95% VaR & CVaR (Expected Shortfall) on worst 5% of bars
+    sorted_r = sorted(rets)
+    tail_idx = max(0, int(math.floor(0.05 * len(sorted_r))))
+    var_r = min(0.0, sorted_r[tail_idx])
+    tail_slice = [r for r in sorted_r if r <= var_r] or [sorted_r[0]]
+    cvar_r = min(0.0, sum(tail_slice) / len(tail_slice))
+
+    # Half-Kelly optimal position sizing (capped conservatively at 50%)
+    half_kelly_pct = 0.0
+    wins = [r for r in trade_returns if r > 0]
+    losses = [abs(r) for r in trade_returns if r < 0]
+    if len(trade_returns) >= 2 and wins and losses:
+        p = len(wins) / len(trade_returns)
+        avg_w = sum(wins) / len(wins)
+        avg_l = sum(losses) / len(losses)
+        if avg_l > 0:
+            kelly = p - ((1.0 - p) / (avg_w / avg_l))
+            half_kelly_pct = max(0.0, min(50.0, (kelly / 2.0) * 100.0))
+    else:
+        var_r_all = sum((r - mean_r) ** 2 for r in rets) / max(1, len(rets) - 1)
+        if var_r_all > 0 and mean_r > 0:
+            kelly = mean_r / var_r_all
+            half_kelly_pct = max(0.0, min(50.0, (kelly / 2.0) * 100.0))
+
+    return {
+        "sortino_ratio": sortino,
+        "var_95_pct": round(abs(var_r) * 100.0, 2),
+        "var_95_usd": round(capital_usd * abs(var_r), 2),
+        "cvar_95_pct": round(abs(cvar_r) * 100.0, 2),
+        "cvar_95_usd": round(capital_usd * abs(cvar_r), 2),
+        "half_kelly_pct": round(half_kelly_pct, 1),
+    }
 
 
 def run_backtest(
@@ -158,6 +218,7 @@ def run_backtest(
     closed_trades = 0
     winning_trades = 0
     stop_loss_triggers = 0
+    trade_returns: list[float] = []
     last_entry_net_price = 0.0
     last_entry_market_price = 0.0
     sl_frac = max(0.0, stop_loss_pct / 100.0)
@@ -187,6 +248,8 @@ def run_backtest(
                 net_qty = 0.0
                 closed_trades += 1
                 stop_loss_triggers += 1
+                if last_entry_net_price > 0:
+                    trade_returns.append((fill_price - last_entry_net_price) / last_entry_net_price)
                 trades.append(
                     {
                         "ts": ts,
@@ -243,6 +306,8 @@ def run_backtest(
             net_qty = 0.0
 
             closed_trades += 1
+            if last_entry_net_price > 0:
+                trade_returns.append((fill_price - last_entry_net_price) / last_entry_net_price)
             if fill_price > last_entry_net_price:
                 winning_trades += 1
 
@@ -308,6 +373,7 @@ def run_backtest(
     net_series = [pt["net_equity"] for pt in equity_curve]
     win_rate = round((winning_trades / closed_trades) * 100.0, 1) if closed_trades > 0 else None
     slippage_guard_breached = max_slippage_bps > 0 and slippage_bps > max_slippage_bps
+    risk_metrics = _quant_risk_metrics(net_series, capital_usd, trade_returns)
 
     return {
         "strategy": strategy,
@@ -339,6 +405,12 @@ def run_backtest(
             "total_slippage_usd": round(total_slippage_usd, 2),
             "max_drawdown_pct": _max_drawdown_pct(net_series),
             "sharpe_ratio": _sharpe_ratio(net_series),
+            "sortino_ratio": risk_metrics["sortino_ratio"],
+            "var_95_pct": risk_metrics["var_95_pct"],
+            "var_95_usd": risk_metrics["var_95_usd"],
+            "cvar_95_pct": risk_metrics["cvar_95_pct"],
+            "cvar_95_usd": risk_metrics["cvar_95_usd"],
+            "half_kelly_pct": risk_metrics["half_kelly_pct"],
             "num_trades": len(trades),
             "closed_round_trips": closed_trades,
             "stop_loss_triggers": stop_loss_triggers,

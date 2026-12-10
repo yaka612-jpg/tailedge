@@ -227,7 +227,9 @@ async function runBacktest() {
     hodlEl.className = `kpi-val ${s.hodl_return_pct >= 0 ? "pos" : "neg"}`;
 
     $("btMaxDd").textContent = `-${s.max_drawdown_pct}%`;
-    $("btSharpe").textContent = `${s.sharpe_ratio} / ${s.num_trades}`;
+    $("btSharpe").textContent = `${s.sharpe_ratio} / ${s.sortino_ratio}`;
+    $("btVarCvar").textContent = `-${s.var_95_pct}% / -${s.cvar_95_pct}% (${fmtUsd(s.cvar_95_usd)})`;
+    $("btKelly").textContent = `${s.half_kelly_pct}% cap`;
 
     const riskBox = $("btRiskAlert");
     const riskNotes = [];
@@ -328,6 +330,33 @@ async function runLpSimulation() {
         { color: "#10b981", dashed: false, values: res.lp.series.map((p) => p.lp_net_value) },
       ]
     );
+
+    const opt = res.optimizer;
+    if (opt) {
+      $("lpOptimalBadge").textContent = `Optimal: ${opt.optimal_label} (${fmtPct(opt.optimal_net_return_pct)})`;
+      const fBody = $("lpFrontierBody");
+      fBody.innerHTML = "";
+      const activeRange = Number($("lpRange").value);
+      for (const row of opt.frontier || []) {
+        const isBest = row.range_pct === opt.optimal_range_pct;
+        const isSel = row.range_pct === activeRange;
+        const tr = document.createElement("tr");
+        tr.className = `clickable ${isSel ? "selected-row" : ""}`;
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(row.label)}</strong> ${isBest ? '<span class="tag" style="margin-left:6px;">Optimal</span>' : ""}</td>
+          <td>${row.time_in_range_pct}%</td>
+          <td class="pos">+${fmtUsd(row.cumulative_fees_usd)}</td>
+          <td class="neg">${fmtUsd(row.impermanent_loss_usd)}</td>
+          <td class="${row.net_lp_return_pct >= 0 ? "pos" : "neg"}"><strong>${fmtPct(row.net_lp_return_pct)}</strong></td>
+          <td class="${row.lp_vs_hodl_5050_usd >= 0 ? "pos" : "neg"}">${row.lp_vs_hodl_5050_usd >= 0 ? "+" : ""}${fmtUsd(row.lp_vs_hodl_5050_usd)}</td>
+        `;
+        tr.addEventListener("click", () => {
+          $("lpRange").value = String(row.range_pct);
+          runLpSimulation();
+        });
+        fBody.appendChild(tr);
+      }
+    }
   } catch (err) {
     showNotice(`LP simulation error: ${err.message}`, "error");
   }
