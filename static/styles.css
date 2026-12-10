@@ -205,7 +205,20 @@ body {
 }
 
 .kpi-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.kpi-val { font-size: 1.25rem; font-weight: 800; margin-top: 3px; }
+.kpi-val { font-size: 1.22rem; font-weight: 800; margin-top: 3px; }
+.kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 3px; }
+.scenario-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.scenario-btn {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(56, 189, 248, 0.12));
+  color: var(--ink);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.scenario-btn:hover { border-color: var(--green); background: rgba(16, 185, 129, 0.24); }
 .pos { color: #34d399; }
 .neg { color: #fb7185; }
 .warn-ink { color: #fbbf24; }

@@ -218,17 +218,21 @@ async function runBacktest() {
     const netEl = $("btNetRet");
     netEl.textContent = fmtPct(s.net_return_pct);
     netEl.className = `kpi-val ${s.net_return_pct >= 0 ? "pos" : "neg"}`;
-
-    $("btIdealRet").textContent = fmtPct(s.ideal_return_pct);
-    $("btDrag").textContent = `-${fmtUsd(s.execution_drag_usd)} (${s.execution_drag_pct.toFixed(2)}%)`;
+    $("btDragSub").textContent = `Ideal ${fmtPct(s.ideal_return_pct)} · Drag -${fmtUsd(s.execution_drag_usd)}`;
 
     const hodlEl = $("btHodlRet");
     hodlEl.textContent = fmtPct(s.hodl_return_pct);
     hodlEl.className = `kpi-val ${s.hodl_return_pct >= 0 ? "pos" : "neg"}`;
+    $("btAlphaSub").textContent = `Alpha ${fmtPct(s.alpha_vs_hodl_pct)}`;
 
     $("btMaxDd").textContent = `-${s.max_drawdown_pct}%`;
+    $("btSlSub").textContent = s.stop_loss_triggers > 0 ? `${s.stop_loss_triggers} stop-loss exit(s)` : "No stop-loss hit";
+
     $("btSharpe").textContent = `${s.sharpe_ratio} / ${s.sortino_ratio}`;
-    $("btVarCvar").textContent = `-${s.var_95_pct}% / -${s.cvar_95_pct}% (${fmtUsd(s.cvar_95_usd)})`;
+    $("btTradesSub").textContent = `${s.num_trades} fills (${s.closed_round_trips} round-trips)`;
+
+    $("btVarCvar").textContent = `-${s.var_95_pct}% / -${s.cvar_95_pct}%`;
+    $("btCvarUsdSub").textContent = `Tail loss ~${fmtUsd(s.cvar_95_usd)} / bar`;
     $("btKelly").textContent = `${s.half_kelly_pct}% cap`;
 
     const riskBox = $("btRiskAlert");
@@ -332,6 +336,7 @@ async function runLpSimulation() {
     );
 
     const opt = res.optimizer;
+    state.lastLpOptimizer = opt || null;
     if (opt) {
       $("lpOptimalBadge").textContent = `Optimal: ${opt.optimal_label} (${fmtPct(opt.optimal_net_return_pct)})`;
       const fBody = $("lpFrontierBody");
@@ -509,6 +514,45 @@ async function init() {
   $("runBacktestBtn").addEventListener("click", runBacktest);
   $("refreshLadderBtn").addEventListener("click", loadSlippageLadder);
   $("runLpBtn").addEventListener("click", runLpSimulation);
+  $("applyOptimalLpBtn").addEventListener("click", () => {
+    if (state.lastLpOptimizer) {
+      $("lpRange").value = String(state.lastLpOptimizer.optimal_range_pct);
+      runLpSimulation();
+      showNotice(`Applied mathematically optimal CLMM range: ${state.lastLpOptimizer.optimal_label}`, "success");
+    }
+  });
+
+  // 1-Click Quant Scenario Presets
+  $("scBonkSlip").addEventListener("click", async () => {
+    switchTab("backtest");
+    $("btStrategy").value = "ema_cross";
+    $("btCapital").value = "10000";
+    $("btStopLoss").value = "15";
+    $("btMaxSlipCap").value = "40";
+    await loadToken("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+    const lad = await apiJson("/api/slippage-ladder?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263&sizes=10000");
+    const bps = lad.ladder?.[0]?.one_way_slippage_bps;
+    if (bps !== null && bps !== undefined) {
+      $("btSlipBps").value = String(bps);
+      await runBacktest();
+    }
+  });
+  $("scBomeStop").addEventListener("click", async () => {
+    switchTab("backtest");
+    $("btStrategy").value = "ema_cross";
+    $("btCapital").value = "2500";
+    $("btStopLoss").value = "15";
+    await loadToken("ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82");
+  });
+  $("scOptimalLp").addEventListener("click", async () => {
+    switchTab("lp");
+    await loadToken("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+    await runLpSimulation();
+    if (state.lastLpOptimizer) {
+      $("lpRange").value = String(state.lastLpOptimizer.optimal_range_pct);
+      await runLpSimulation();
+    }
+  });
   $("savePaperTradeBtn").addEventListener("click", () => savePaperPosition("trade"));
   $("savePaperLpBtn").addEventListener("click", () => savePaperPosition("lp"));
   $("exportCsvBtn").addEventListener("click", exportTradesCsv);
