@@ -52,12 +52,12 @@
         <select id="poolSelect" class="select" style="flex:1;min-width:240px;"></select>
       </div>
 
-      <div class="kpi-grid" id="tokenKpis">
-        <div class="kpi"><div class="kpi-label">Live Price</div><div class="kpi-val" id="kpiPrice">—</div></div>
-        <div class="kpi"><div class="kpi-label">24h Volume</div><div class="kpi-val" id="kpiVol">—</div></div>
-        <div class="kpi"><div class="kpi-label">Selected Pool TVL</div><div class="kpi-val" id="kpiTvl">—</div></div>
-        <div class="kpi"><div class="kpi-label">Top 10 Holders</div><div class="kpi-val" id="kpiHolders">—</div></div>
-        <div class="kpi"><div class="kpi-label">Token Program</div><div class="kpi-val" id="kpiProgram">—</div></div>
+      <div class="ticker-ribbon" id="tokenKpis">
+        <div class="ticker-item"><div class="kpi-label">Live Price</div><div class="ticker-val" id="kpiPrice">—</div></div>
+        <div class="ticker-item"><div class="kpi-label">24h Volume</div><div class="ticker-val" id="kpiVol">—</div></div>
+        <div class="ticker-item"><div class="kpi-label">Selected Pool TVL</div><div class="ticker-val" id="kpiTvl">—</div></div>
+        <div class="ticker-item"><div class="kpi-label">Top 10 Holders</div><div class="ticker-val" id="kpiHolders">—</div></div>
+        <div class="ticker-item"><div class="kpi-label">Token Program</div><div class="ticker-val" id="kpiProgram">—</div></div>
       </div>
     </section>
 
@@ -237,14 +237,14 @@
           <button id="applyOptimalLpBtn" class="btn-ghost" type="button">✨ Auto-Apply Optimal Range</button>
         </div>
 
-        <div class="kpi-grid">
+        <div class="kpi-grid-4">
           <div class="kpi"><div class="kpi-label">Net LP Value</div><div class="kpi-val" id="lpNetVal">—</div></div>
           <div class="kpi"><div class="kpi-label">Est. Fee Income</div><div class="kpi-val pos" id="lpFees">—</div></div>
           <div class="kpi"><div class="kpi-label">Impermanent Loss</div><div class="kpi-val neg" id="lpIl">—</div></div>
           <div class="kpi"><div class="kpi-label">Time In Range</div><div class="kpi-val" id="lpInRange">—</div></div>
           <div class="kpi"><div class="kpi-label">LP vs HODL 50/50</div><div class="kpi-val" id="lpVsHodl">—</div></div>
           <div class="kpi"><div class="kpi-label">Break-Even Vol / Bar</div><div class="kpi-val warn-ink" id="lpBreakEvenVol">—</div></div>
-          <div class="kpi"><div class="kpi-label">Range Status</div><div class="kpi-val" id="lpStatus" style="font-size:0.95rem;">—</div></div>
+          <div class="kpi" style="grid-column: span 2;"><div class="kpi-label">Fee vs IL Verdict</div><div class="kpi-val" id="lpStatus" style="font-size:1.02rem;">—</div></div>
         </div>
 
         <div class="chart-wrap">
