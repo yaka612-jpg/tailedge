@@ -124,6 +124,11 @@ def simulate_lp_position(
     else:
         range_status = "in_range"
 
+    # Break-even average volume per active candle needed for fee income to offset IL
+    share_cap = min(0.25, (capital_usd / effective_tvl) * conc_multiplier)
+    denom_be = max(1e-9, in_range_count * fee_rate * share_cap)
+    break_even_vol = round(abs(last["il_usd"]) / denom_be, 2) if abs(last["il_usd"]) > 0 and in_range_count > 0 else 0.0
+
     return {
         "assumptions": {
             "capital_usd": round(capital_usd, 2),
@@ -151,6 +156,7 @@ def simulate_lp_position(
             "hodl_100_token_value_usd": round(v_hodl_100_token, 2),
             "lp_vs_hodl_5050_usd": round(last["lp_net_value"] - last["hodl_5050_value"], 2),
             "fees_offset_il": last["cum_fees_usd"] >= abs(last["il_usd"]),
+            "break_even_candle_volume_usd": break_even_vol,
         },
         "series": series,
     }

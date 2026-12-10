@@ -128,6 +128,23 @@ class QuantEngineUnitTests(unittest.TestCase):
         rsi = run_backtest(candles=candles, strategy="rsi_reversion", capital_usd=1000.0, fee_bps=25.0, slippage_bps=25.0)
         self.assertEqual(len(rsi["equity_curve"]), 50)
 
+        # Crash scenario verifying Stop-Loss guardrail caps drawdown & flags slippage cap breach
+        crash_prices = [100.0, 102.0, 106.0, 110.0, 114.0, 118.0, 80.0, 60.0, 40.0, 25.0]
+        crash = run_backtest(
+            candles=_synthetic_candles(crash_prices),
+            strategy="ema_cross",
+            capital_usd=1000.0,
+            fee_bps=25.0,
+            slippage_bps=120.0,
+            fast_period=2,
+            slow_period=4,
+            stop_loss_pct=15.0,
+            max_slippage_bps=100.0,
+        )
+        self.assertTrue(crash["summary"]["slippage_guard_breached"])
+        self.assertGreaterEqual(crash["summary"]["stop_loss_triggers"], 1)
+        self.assertTrue(any(t["side"] == "STOP_LOSS" for t in crash["trades"]))
+
     def test_clmm_and_full_range_impermanent_loss_math(self) -> None:
         # Exact theoretical full-range IL at 2x price move: 2*sqrt(2)/(1+2) - 1 = -5.719%
         candles_2x = _synthetic_candles([100.0, 200.0], vol=0.0)

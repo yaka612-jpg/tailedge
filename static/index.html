@@ -87,8 +87,16 @@
             <label class="muted">Slippage (bps)
               <input id="btSlipBps" class="input" type="number" value="35" min="0" max="2000" style="width:74px;margin-left:4px;" />
             </label>
+            <label class="muted">Stop-Loss (%)
+              <input id="btStopLoss" class="input" type="number" value="15" min="0" max="90" style="width:66px;margin-left:4px;" title="0 disables stop-loss" />
+            </label>
+            <label class="muted">Max Slip Cap (bps)
+              <input id="btMaxSlipCap" class="input" type="number" value="100" min="0" max="5000" style="width:72px;margin-left:4px;" title="Warn when live slippage exceeds cap" />
+            </label>
             <button id="runBacktestBtn" class="btn" type="button">Run Backtest</button>
           </div>
+
+          <div id="btRiskAlert" class="notice hidden" style="margin-bottom:10px;"></div>
 
           <div class="kpi-grid">
             <div class="kpi"><div class="kpi-label">Net Return (After Costs)</div><div class="kpi-val" id="btNetRet">—</div></div>
@@ -194,6 +202,7 @@
           <div class="kpi"><div class="kpi-label">Impermanent Loss</div><div class="kpi-val neg" id="lpIl">—</div></div>
           <div class="kpi"><div class="kpi-label">Time In Range</div><div class="kpi-val" id="lpInRange">—</div></div>
           <div class="kpi"><div class="kpi-label">LP vs HODL 50/50</div><div class="kpi-val" id="lpVsHodl">—</div></div>
+          <div class="kpi"><div class="kpi-label">Break-Even Vol / Bar</div><div class="kpi-val warn-ink" id="lpBreakEvenVol">—</div></div>
           <div class="kpi"><div class="kpi-label">Range Status</div><div class="kpi-val" id="lpStatus" style="font-size:0.95rem;">—</div></div>
         </div>
 

@@ -69,6 +69,20 @@ PRESET_TOKENS: list[dict[str, Any]] = [
         "decimals": 6,
         "category": "DeFi",
     },
+    {
+        "symbol": "USDY",
+        "name": "Ondo US Dollar Yield",
+        "mint": "A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6",
+        "decimals": 6,
+        "category": "RWA",
+    },
+    {
+        "symbol": "BOME",
+        "name": "BOOK OF MEME",
+        "mint": "ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82",
+        "decimals": 6,
+        "category": "Drawdown Stress",
+    },
 ]
 
 PRESET_BY_MINT = {t["mint"]: t for t in PRESET_TOKENS}

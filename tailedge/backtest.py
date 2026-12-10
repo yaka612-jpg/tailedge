@@ -91,6 +91,8 @@ def run_backtest(
     rsi_buy: float = 32.0,
     rsi_sell: float = 68.0,
     dca_interval: int = 7,
+    stop_loss_pct: float = 0.0,
+    max_slippage_bps: float = 0.0,
 ) -> dict[str, Any]:
     """Run ideal (0-cost) vs execution-adjusted (fee + slippage) backtest on real pool OHLCV."""
     if len(candles) < 5:
@@ -155,12 +157,48 @@ def run_backtest(
     total_slippage_usd = 0.0
     closed_trades = 0
     winning_trades = 0
+    stop_loss_triggers = 0
     last_entry_net_price = 0.0
+    last_entry_market_price = 0.0
+    sl_frac = max(0.0, stop_loss_pct / 100.0)
 
     for i in range(n):
         price = closes[i]
+        low_price = float(candles[i].get("low", price))
         ts = timestamps[i]
         sig = signals[i]
+
+        # Active Stop-Loss guardrail check before regular signal
+        if sl_frac > 0.0 and net_qty > 0 and last_entry_market_price > 0:
+            stop_level = last_entry_market_price * (1.0 - sl_frac)
+            if low_price <= stop_level:
+                exit_mkt = min(price, stop_level)
+                ideal_cash = ideal_qty * exit_mkt
+                ideal_qty = 0.0
+
+                gross_out = net_qty * exit_mkt
+                slip_usd = gross_out * slip_rate
+                fill_price = exit_mkt * (1.0 - slip_rate)
+                after_slip = net_qty * fill_price
+                fee_usd = after_slip * fee_rate
+                total_fee_usd += fee_usd
+                total_slippage_usd += slip_usd
+                net_cash = after_slip - fee_usd
+                net_qty = 0.0
+                closed_trades += 1
+                stop_loss_triggers += 1
+                trades.append(
+                    {
+                        "ts": ts,
+                        "side": "STOP_LOSS",
+                        "market_price": round(exit_mkt, 8),
+                        "fill_price": round(fill_price, 8),
+                        "fee_usd": round(fee_usd, 4),
+                        "slippage_usd": round(slip_usd, 4),
+                        "equity_after_usd": round(net_cash, 2),
+                    }
+                )
+                sig = None
 
         if sig == "BUY" and net_cash > 0:
             # Ideal buy
@@ -176,6 +214,7 @@ def run_backtest(
             net_qty = (net_cash - fee_usd) / fill_price
             net_cash = 0.0
             last_entry_net_price = fill_price
+            last_entry_market_price = price
             trades.append(
                 {
                     "ts": ts,
@@ -268,6 +307,7 @@ def run_backtest(
 
     net_series = [pt["net_equity"] for pt in equity_curve]
     win_rate = round((winning_trades / closed_trades) * 100.0, 1) if closed_trades > 0 else None
+    slippage_guard_breached = max_slippage_bps > 0 and slippage_bps > max_slippage_bps
 
     return {
         "strategy": strategy,
@@ -276,6 +316,8 @@ def run_backtest(
             "capital_usd": round(capital_usd, 2),
             "fee_bps": fee_bps,
             "slippage_bps": slippage_bps,
+            "stop_loss_pct": stop_loss_pct,
+            "max_slippage_bps": max_slippage_bps,
             "total_one_way_cost_bps": round(cost_rate * 10_000.0, 2),
             "fast_period": fast_period,
             "slow_period": slow_period,
@@ -299,6 +341,8 @@ def run_backtest(
             "sharpe_ratio": _sharpe_ratio(net_series),
             "num_trades": len(trades),
             "closed_round_trips": closed_trades,
+            "stop_loss_triggers": stop_loss_triggers,
+            "slippage_guard_breached": slippage_guard_breached,
             "win_rate_pct": win_rate,
         },
         "equity_curve": equity_curve,

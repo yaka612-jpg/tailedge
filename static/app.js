@@ -206,6 +206,8 @@ async function runBacktest() {
     capital: $("btCapital").value,
     fee_bps: $("btFeeBps").value,
     slippage_bps: $("btSlipBps").value,
+    stop_loss_pct: $("btStopLoss").value,
+    max_slippage_bps: $("btMaxSlipCap").value,
   });
   try {
     const res = await apiJson(`/api/backtest?${qs.toString()}`);
@@ -226,6 +228,26 @@ async function runBacktest() {
 
     $("btMaxDd").textContent = `-${s.max_drawdown_pct}%`;
     $("btSharpe").textContent = `${s.sharpe_ratio} / ${s.num_trades}`;
+
+    const riskBox = $("btRiskAlert");
+    const riskNotes = [];
+    if (s.slippage_guard_breached) {
+      riskNotes.push(
+        `SLIPPAGE GUARDRAIL BREACHED: Current ${res.backtest.assumptions.slippage_bps} bps exceeds your ${res.backtest.assumptions.max_slippage_bps} bps cap — reduce trade size or widen limit.`
+      );
+    }
+    if (s.stop_loss_triggers > 0) {
+      riskNotes.push(
+        `STOP-LOSS ACTIVE: Triggered ${s.stop_loss_triggers} time(s) at -${res.backtest.assumptions.stop_loss_pct}% to cap downside risk.`
+      );
+    }
+    if (riskNotes.length) {
+      riskBox.textContent = riskNotes.join("  •  ");
+      riskBox.className = `notice ${s.slippage_guard_breached ? "error" : "success"}`;
+      riskBox.classList.remove("hidden");
+    } else {
+      riskBox.classList.add("hidden");
+    }
 
     renderMultiLineChart(
       $("btChartSvg"),
@@ -289,6 +311,7 @@ async function runLpSimulation() {
     $("lpInRange").textContent = `${s.time_in_range_pct}%`;
     $("lpVsHodl").textContent = `${s.lp_vs_hodl_5050_usd >= 0 ? "+" : ""}${fmtUsd(s.lp_vs_hodl_5050_usd)}`;
     $("lpVsHodl").className = `kpi-val ${s.lp_vs_hodl_5050_usd >= 0 ? "pos" : "neg"}`;
+    $("lpBreakEvenVol").textContent = s.break_even_candle_volume_usd > 0 ? fmtUsd(s.break_even_candle_volume_usd) : "$0";
     $("lpStatus").textContent = s.fees_offset_il ? "Fees Offset IL" : "IL Exceeded Fees";
     $("lpStatus").className = `kpi-val ${s.fees_offset_il ? "pos" : "warn-ink"}`;
 

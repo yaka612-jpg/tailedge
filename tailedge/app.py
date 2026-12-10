@@ -85,6 +85,8 @@ class TailEdgeApp:
             slippage_bps = float((qs.get("slippage_bps") or ["35"])[0])
             fast_p = int((qs.get("fast") or ["7"])[0])
             slow_p = int((qs.get("slow") or ["21"])[0])
+            stop_loss_pct = float((qs.get("stop_loss_pct") or ["0"])[0])
+            max_slip_bps = float((qs.get("max_slippage_bps") or ["0"])[0])
         except ValueError:
             return 400, {"error": "Invalid numeric backtest parameters."}
 
@@ -105,6 +107,8 @@ class TailEdgeApp:
                 slippage_bps=slippage_bps,
                 fast_period=fast_p,
                 slow_period=slow_p,
+                stop_loss_pct=stop_loss_pct,
+                max_slippage_bps=max_slip_bps,
             )
         except ValueError as exc:
             return 400, {"error": str(exc)}
