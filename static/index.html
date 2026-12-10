@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TailEdge — Solana DEX Backtester, Slippage Lab &amp; LP Planner</title>
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand">
+        <img src="/static/icon.svg" alt="TailEdge" />
+        <span>TailEdge</span>
+        <span class="tag">Solana Quant Lab</span>
+      </a>
+      <nav class="nav">
+        <button id="tabBacktest" class="tab-btn active" type="button">1. Backtester &amp; Slippage</button>
+        <button id="tabLp" class="tab-btn" type="button">2. LP &amp; Impermanent Loss</button>
+        <button id="tabPaper" class="tab-btn" type="button">3. Paper Log (<span id="paperCount">0</span>)</button>
+        <button id="connectWalletBtn" class="wallet-btn" type="button">Connect Phantom</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="globalNotice" class="notice hidden"></div>
+
+    <!-- ASSET & POOL SELECTOR -->
+    <section class="card">
+      <div class="row-flex" style="justify-content:space-between;margin-bottom:8px;">
+        <div>
+          <h2 style="margin-bottom:2px;">Solana Asset &amp; DEX Pool Selector</h2>
+          <div class="muted">Real CoinGecko Onchain OHLCV + Live Jupiter Round-Trip Slippage + Solana RPC Mint Audit</div>
+        </div>
+        <div id="rpcRiskBadges" class="row-flex"></div>
+      </div>
+
+      <div id="tokenPills" class="pills"></div>
+
+      <div class="row-flex" style="margin-bottom:12px;">
+        <input id="customMintInput" class="input mono" style="flex:1;min-width:260px;" placeholder="Paste any Solana token mint (including long-tail pools)..." />
+        <button id="loadMintBtn" class="btn" type="button">Load Token &amp; Pools</button>
+        <select id="poolSelect" class="select" style="flex:1;min-width:240px;"></select>
+      </div>
+
+      <div class="kpi-grid" id="tokenKpis">
+        <div class="kpi"><div class="kpi-label">Live Price</div><div class="kpi-val" id="kpiPrice">—</div></div>
+        <div class="kpi"><div class="kpi-label">24h Volume</div><div class="kpi-val" id="kpiVol">—</div></div>
+        <div class="kpi"><div class="kpi-label">Selected Pool TVL</div><div class="kpi-val" id="kpiTvl">—</div></div>
+        <div class="kpi"><div class="kpi-label">Top 10 Holders</div><div class="kpi-val" id="kpiHolders">—</div></div>
+        <div class="kpi"><div class="kpi-label">Token Program</div><div class="kpi-val" id="kpiProgram">—</div></div>
+      </div>
+    </section>
+
+    <!-- TAB 1: BACKTESTER & LIVE SLIPPAGE LAB -->
+    <section id="viewBacktest">
+      <div class="grid-2">
+        <div class="card">
+          <div class="row-flex" style="justify-content:space-between;margin-bottom:10px;">
+            <h2 style="margin:0;">DEX Strategy Backtester (Ideal vs Execution-Adjusted)</h2>
+            <button id="savePaperTradeBtn" class="btn-ghost" type="button">+ Log Paper Strategy</button>
+          </div>
+
+          <div class="row-flex" style="margin-bottom:12px;">
+            <label class="muted">Strategy
+              <select id="btStrategy" class="select" style="margin-left:4px;">
+                <option value="ema_cross">EMA Crossover (7 / 21)</option>
+                <option value="rsi_reversion">RSI Mean Reversion (32 / 68)</option>
+                <option value="dca">Periodic DCA (7-bar)</option>
+              </select>
+            </label>
+            <label class="muted">History
+              <select id="btTimeframe" class="select" style="margin-left:4px;">
+                <option value="day:90">90d Daily</option>
+                <option value="day:30">30d Daily</option>
+                <option value="hour:120">5d Hourly</option>
+              </select>
+            </label>
+            <label class="muted">Capital ($)
+              <input id="btCapital" class="input" type="number" value="2500" min="50" style="width:92px;margin-left:4px;" />
+            </label>
+            <label class="muted">Fee (bps)
+              <input id="btFeeBps" class="input" type="number" value="25" min="0" max="500" style="width:72px;margin-left:4px;" />
+            </label>
+            <label class="muted">Slippage (bps)
+              <input id="btSlipBps" class="input" type="number" value="35" min="0" max="2000" style="width:74px;margin-left:4px;" />
+            </label>
+            <button id="runBacktestBtn" class="btn" type="button">Run Backtest</button>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">Net Return (After Costs)</div><div class="kpi-val" id="btNetRet">—</div></div>
+            <div class="kpi"><div class="kpi-label">Ideal Return (0 Cost)</div><div class="kpi-val" id="btIdealRet">—</div></div>
+            <div class="kpi"><div class="kpi-label">Execution Drag</div><div class="kpi-val warn-ink" id="btDrag">—</div></div>
+            <div class="kpi"><div class="kpi-label">HODL Benchmark</div><div class="kpi-val" id="btHodlRet">—</div></div>
+            <div class="kpi"><div class="kpi-label">Max Drawdown</div><div class="kpi-val neg" id="btMaxDd">—</div></div>
+            <div class="kpi"><div class="kpi-label">Sharpe / Trades</div><div class="kpi-val" id="btSharpe">—</div></div>
+          </div>
+
+          <div class="chart-wrap">
+            <div class="chart-legend">
+              <span><span class="dot" style="background:#10b981;"></span>Net Equity (Fee + Slippage)</span>
+              <span><span class="dot" style="background:#94a3b8;"></span>Ideal Equity (0 Cost)</span>
+              <span><span class="dot" style="background:#38bdf8;"></span>HODL Benchmark</span>
+            </div>
+            <svg id="btChartSvg" viewBox="0 0 760 250" width="100%" height="250"></svg>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="row-flex" style="justify-content:space-between;margin-bottom:6px;">
+              <h3 style="margin:0;">Recent Simulated Fills (Auditable Cost Breakdown)</h3>
+              <button id="exportCsvBtn" class="btn-ghost" type="button" style="padding:5px 10px;font-size:0.78rem;">Export CSV</button>
+            </div>
+            <div style="max-height:210px;overflow:auto;">
+              <table>
+                <thead><tr><th>Date</th><th>Side</th><th>Market</th><th>Fill</th><th>Fee ($)</th><th>Slippage ($)</th><th>Equity ($)</th></tr></thead>
+                <tbody id="btTradesBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- LIVE JUPITER SLIPPAGE LADDER -->
+        <aside class="card">
+          <h3>Live Jupiter Slippage Ladder</h3>
+          <p class="muted" style="margin-top:0;">
+            Real-time round-trip cost (USDC → Token → USDC) via Jupiter Aggregator across trade sizes. Click a row to apply its live slippage to the backtester.
+          </p>
+          <button id="refreshLadderBtn" class="btn-ghost" type="button" style="width:100%;margin-bottom:10px;">Measure Live Jupiter Slippage</button>
+          <table>
+            <thead><tr><th>Size ($)</th><th>RT Cost</th><th>1-Way bps</th><th>Venues</th></tr></thead>
+            <tbody id="ladderBody"></tbody>
+          </table>
+          <div id="rpcFlagsBox" class="muted" style="margin-top:12px;"></div>
+          <div class="attribution">
+            <a href="https://www.coingecko.com/en/api/?utm_source=tailedge&utm_medium=referral" target="_blank" rel="noopener">Data provided by CoinGecko API</a>
+            <a href="https://www.geckoterminal.com/?utm_source=tailedge&utm_medium=referral" target="_blank" rel="noopener">On-chain OHLCV by GeckoTerminal</a>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: LP POSITION PLANNER & IMPERMANENT LOSS LAB -->
+    <section id="viewLp" class="hidden">
+      <div class="card">
+        <div class="row-flex" style="justify-content:space-between;margin-bottom:10px;">
+          <h2 style="margin:0;">Raydium / Orca / Meteora Pool Comparison</h2>
+          <span class="muted">Click any pool row to simulate concentrated LP performance on its real OHLCV history</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Pool</th><th>DEX</th><th>TVL ($)</th><th>24h Vol ($)</th><th>Vol/TVL</th><th>Fee Tier</th><th>Est. Fee APR</th></tr></thead>
+            <tbody id="lpPoolsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-flex" style="justify-content:space-between;margin-bottom:10px;">
+          <h2 style="margin:0;">Concentrated Liquidity (CLMM) Fee vs Impermanent Loss Simulator</h2>
+          <button id="savePaperLpBtn" class="btn-ghost" type="button">+ Log Paper LP Position</button>
+        </div>
+
+        <div class="row-flex" style="margin-bottom:12px;">
+          <label class="muted">LP Capital ($)
+            <input id="lpCapital" class="input" type="number" value="1000" min="50" style="width:95px;margin-left:4px;" />
+          </label>
+          <label class="muted">Price Range
+            <select id="lpRange" class="select" style="margin-left:4px;">
+              <option value="10">Tight (±10%)</option>
+              <option value="25" selected>Balanced (±25%)</option>
+              <option value="50">Wide (±50%)</option>
+              <option value="0">Full Range (0 → ∞)</option>
+            </select>
+          </label>
+          <label class="muted">Fee Tier (%)
+            <input id="lpFeeTier" class="input" type="number" step="0.05" value="0.25" min="0.01" max="5" style="width:76px;margin-left:4px;" />
+          </label>
+          <label class="muted">Lookback
+            <select id="lpLookback" class="select" style="margin-left:4px;">
+              <option value="day:90">90d Daily</option>
+              <option value="day:30">30d Daily</option>
+              <option value="hour:120">5d Hourly</option>
+            </select>
+          </label>
+          <button id="runLpBtn" class="btn" type="button">Simulate LP Position</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">Net LP Value</div><div class="kpi-val" id="lpNetVal">—</div></div>
+          <div class="kpi"><div class="kpi-label">Est. Fee Income</div><div class="kpi-val pos" id="lpFees">—</div></div>
+          <div class="kpi"><div class="kpi-label">Impermanent Loss</div><div class="kpi-val neg" id="lpIl">—</div></div>
+          <div class="kpi"><div class="kpi-label">Time In Range</div><div class="kpi-val" id="lpInRange">—</div></div>
+          <div class="kpi"><div class="kpi-label">LP vs HODL 50/50</div><div class="kpi-val" id="lpVsHodl">—</div></div>
+          <div class="kpi"><div class="kpi-label">Range Status</div><div class="kpi-val" id="lpStatus" style="font-size:0.95rem;">—</div></div>
+        </div>
+
+        <div class="chart-wrap">
+          <div class="chart-legend">
+            <span><span class="dot" style="background:#10b981;"></span>Net LP Value (incl. Fees)</span>
+            <span><span class="dot" style="background:#38bdf8;"></span>HODL 50/50 Benchmark</span>
+            <span id="lpBoundsText" class="mono"></span>
+          </div>
+          <svg id="lpChartSvg" viewBox="0 0 960 250" width="100%" height="250"></svg>
+        </div>
+
+        <div class="attribution">
+          <a href="https://www.coingecko.com/en/api/?utm_source=tailedge&utm_medium=referral" target="_blank" rel="noopener">Pool &amp; OHLCV data provided by CoinGecko API</a>
+          <a href="https://www.geckoterminal.com/?utm_source=tailedge&utm_medium=referral" target="_blank" rel="noopener">Powered by GeckoTerminal</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PAPER PORTFOLIO & DECISION LOG -->
+    <section id="viewPaper" class="hidden">
+      <div class="card">
+        <h2>Paper Trading &amp; LP Decision Log</h2>
+        <p class="muted" style="margin-top:0;">
+          Saved strategy runs and simulated LP positions stored locally in SQLite so traders can audit assumptions and risk before deploying capital.
+        </p>
+        <table>
+          <thead><tr><th>Type</th><th>Asset / Pool</th><th>Capital</th><th>Entry Price</th><th>Key Metrics</th><th>Logged At</th><th></th></tr></thead>
+          <tbody id="paperBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

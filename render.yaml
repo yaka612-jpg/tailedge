@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: tailedge
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python3 server.py
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: SOLANA_CLUSTER
+        value: mainnet-beta
+      - key: COINGECKO_API_TIER
+        value: public
