@@ -221,3 +221,59 @@ def _extract_routes(quote: dict[str, Any]) -> list[str]:
         if lbl and lbl not in out:
             out.append(lbl)
     return out
+
+
+def compute_optimal_twap_split(
+    ladder: list[dict[str, Any]],
+    target_size_usd: float = 10000.0,
+) -> dict[str, Any]:
+    """Compute optimal TWAP order-splitting plan from live Jupiter slippage rungs."""
+    valid = sorted(
+        [r for r in ladder if r.get("status") == "ok" and r.get("one_way_slippage_bps") is not None and r.get("size_usd", 0) > 0],
+        key=lambda r: float(r["size_usd"]),
+    )
+    if len(valid) < 2:
+        return {"available": False, "summary": "Insufficient Jupiter ladder rungs for TWAP split optimization."}
+
+    # Match or pick nearest rung >= target_size_usd (fallback to largest rung)
+    target_rung = next((r for r in valid if float(r["size_usd"]) >= target_size_usd), valid[-1])
+    target_sz = float(target_rung["size_usd"])
+    single_bps = float(target_rung["one_way_slippage_bps"])
+    single_rt_usd = round(target_sz * (single_bps * 2.0 / 10000.0), 2)
+
+    best: dict[str, Any] | None = None
+    for r in valid:
+        chunk_sz = float(r["size_usd"])
+        if chunk_sz >= target_sz:
+            continue
+        chunks = max(2, int(round(target_sz / chunk_sz)))
+        if chunks > 25:
+            continue
+        chunk_bps = float(r["one_way_slippage_bps"])
+        # Account for Solana priority + base tx fees (~$0.01 per round-trip chunk)
+        split_rt_usd = round(target_sz * (chunk_bps * 2.0 / 10000.0) + chunks * 0.01, 2)
+        savings_usd = round(single_rt_usd - split_rt_usd, 2)
+        savings_bps = round(single_bps - chunk_bps, 2)
+        if best is None or split_rt_usd < best["split_rt_usd"]:
+            best = {
+                "available": True,
+                "target_size_usd": target_sz,
+                "single_shot_bps": round(single_bps, 2),
+                "single_shot_rt_usd": single_rt_usd,
+                "optimal_chunk_usd": chunk_sz,
+                "num_chunks": chunks,
+                "split_one_way_bps": round(chunk_bps, 2),
+                "split_rt_usd": split_rt_usd,
+                "savings_usd": max(0.0, savings_usd),
+                "savings_bps": max(0.0, savings_bps),
+                "summary": (
+                    f"Split ${target_sz:,.0f} into {chunks} × ${chunk_sz:,.0f} TWAP chunks to cut 1-way slippage "
+                    f"from {single_bps:.1f} → {chunk_bps:.1f} bps (saving ${max(0.0, savings_usd):,.2f} / round-trip)."
+                    if savings_usd > 0.5
+                    else f"Single-shot ${target_sz:,.0f} execution ({single_bps:.1f} bps) is already near-optimal."
+                ),
+            }
+
+    if not best:
+        return {"available": False, "summary": "Order size is already at the smallest measured ladder rung."}
+    return best

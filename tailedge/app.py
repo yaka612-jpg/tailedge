@@ -15,7 +15,7 @@ from .backtest import run_backtest
 from .coingecko import PRESET_TOKENS, CoinGeckoMarketClient, DataSourceError
 from .config import BASE_DIR, Settings
 from .lp_engine import optimize_lp_range, simulate_lp_position
-from .solana_exec import SolanaExecutionClient, is_valid_solana_address
+from .solana_exec import SolanaExecutionClient, compute_optimal_twap_split, is_valid_solana_address
 from .store import PaperLogStore
 
 STATIC_DIR = BASE_DIR / "static"
@@ -53,7 +53,7 @@ class TailEdgeApp:
             },
         }
 
-    def handle_slippage_ladder(self, mint: str, sizes_raw: str) -> tuple[int, dict[str, Any]]:
+    def handle_slippage_ladder(self, mint: str, sizes_raw: str, target_usd: float = 10000.0) -> tuple[int, dict[str, Any]]:
         if not is_valid_solana_address(mint):
             return 400, {"error": "Invalid Solana token mint address."}
         sizes: list[float] = []
@@ -70,7 +70,8 @@ class TailEdgeApp:
         if not sizes:
             sizes = [500.0, 2500.0, 10000.0, 50000.0]
         ladder = self.solana.measure_slippage_ladder(mint, sizes[:5])
-        return 200, {"mint": mint, "ladder": ladder}
+        twap_plan = compute_optimal_twap_split(ladder, target_size_usd=target_usd)
+        return 200, {"mint": mint, "ladder": ladder, "twap_plan": twap_plan}
 
     def handle_backtest(self, qs: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
         pool = (qs.get("pool") or [""])[0].strip()
@@ -285,7 +286,11 @@ def make_handler(app: TailEdgeApp) -> type[BaseHTTPRequestHandler]:
             if path == "/api/slippage-ladder":
                 mint = (qs.get("mint") or [PRESET_TOKENS[0]["mint"]])[0].strip()
                 sizes = (qs.get("sizes") or ["500,2500,10000,50000"])[0]
-                code, payload = app.handle_slippage_ladder(mint, sizes)
+                try:
+                    target_usd = float((qs.get("target_usd") or ["10000"])[0])
+                except ValueError:
+                    target_usd = 10000.0
+                code, payload = app.handle_slippage_ladder(mint, sizes, target_usd=target_usd)
                 self._send_json(code, payload)
                 return
 

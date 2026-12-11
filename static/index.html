@@ -178,6 +178,13 @@
             <thead><tr><th>Size ($)</th><th>RT Cost</th><th>1-Way bps</th><th>Venues</th></tr></thead>
             <tbody id="ladderBody"></tbody>
           </table>
+          <div id="twapPlanBox" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);font-size:0.82rem;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+              <strong style="color:#34d399;letter-spacing:0.03em;text-transform:uppercase;font-size:0.72rem;">⚡ Optimal TWAP Split</strong>
+              <button id="applyTwapBtn" class="btn-ghost" type="button" style="padding:3px 9px;font-size:0.74rem;">Apply Split Slippage</button>
+            </div>
+            <div id="twapPlanText" style="color:#d1fae5;line-height:1.4;"></div>
+          </div>
           <div id="rpcFlagsBox" class="muted" style="margin-top:12px;"></div>
           <div class="attribution">
             <a href="https://www.coingecko.com/en/api/?utm_source=tailedge&utm_medium=referral" target="_blank" rel="noopener">Data provided by CoinGecko API</a>

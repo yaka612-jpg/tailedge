@@ -14,6 +14,7 @@ from tailedge.backtest import run_backtest
 from tailedge.coingecko import SOL_MINT, CoinGeckoMarketClient
 from tailedge.config import Settings
 from tailedge.lp_engine import optimize_lp_range, simulate_lp_position
+from tailedge.solana_exec import compute_optimal_twap_split
 from tailedge.store import PaperLogStore
 
 
@@ -147,6 +148,18 @@ class QuantEngineUnitTests(unittest.TestCase):
         self.assertGreaterEqual(crash["summary"]["cvar_95_pct"], crash["summary"]["var_95_pct"])
         self.assertGreaterEqual(crash["summary"]["half_kelly_pct"], 0.0)
         self.assertLessEqual(crash["summary"]["half_kelly_pct"], 50.0)
+
+        twap = compute_optimal_twap_split(
+            [
+                {"size_usd": 500.0, "one_way_slippage_bps": 4.4, "status": "ok"},
+                {"size_usd": 2500.0, "one_way_slippage_bps": 16.4, "status": "ok"},
+                {"size_usd": 10000.0, "one_way_slippage_bps": 45.7, "status": "ok"},
+            ],
+            target_size_usd=10000.0,
+        )
+        self.assertTrue(twap["available"])
+        self.assertEqual(twap["optimal_chunk_usd"], 500.0)
+        self.assertGreater(twap["savings_usd"], 50.0)
 
     def test_clmm_and_full_range_impermanent_loss_math(self) -> None:
         # Exact theoretical full-range IL at 2x price move: 2*sqrt(2)/(1+2) - 1 = -5.719%

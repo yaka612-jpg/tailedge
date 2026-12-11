@@ -190,6 +190,22 @@ async function loadSlippageLadder() {
       });
       tbody.appendChild(tr);
     }
+
+    const twapBox = $("twapPlanBox");
+    const twap = res.twap_plan;
+    if (twapBox && twap && twap.available) {
+      twapBox.classList.remove("hidden");
+      $("twapPlanText").textContent = twap.summary;
+      const btn = $("applyTwapBtn");
+      btn.onclick = () => {
+        $("btCapital").value = String(twap.target_size_usd);
+        $("btSlipBps").value = String(twap.split_one_way_bps);
+        runBacktest();
+        showNotice(`Applied TWAP split (${twap.num_chunks} × ${fmtUsd(twap.optimal_chunk_usd)} → ${twap.split_one_way_bps} bps) to backtester.`, "success");
+      };
+    } else if (twapBox) {
+      twapBox.classList.add("hidden");
+    }
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="4" class="neg">${escapeHtml(err.message)}</td></tr>`;
   }
