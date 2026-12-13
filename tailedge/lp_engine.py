@@ -6,6 +6,56 @@ import math
 from typing import Any
 
 
+def _norm_cdf(z: float) -> float:
+    return 0.5 * (1.0 + math.erf(z / math.sqrt(2.0)))
+
+
+def compute_clmm_first_passage_survival(
+    candles: list[dict[str, float]],
+    range_pct: float,
+    horizon_days: float = 7.0,
+) -> dict[str, Any]:
+    """Brownian double-barrier First-Passage survival probability P(tau_exit > 7d)."""
+    log_rets: list[float] = []
+    for i in range(1, len(candles)):
+        p_prev = float(candles[i - 1]["close"])
+        p_curr = float(candles[i]["close"])
+        if p_prev > 0 and p_curr > 0:
+            log_rets.append(math.log(p_curr / p_prev))
+
+    if len(log_rets) >= 2:
+        mean_r = sum(log_rets) / len(log_rets)
+        var_r = sum((r - mean_r) ** 2 for r in log_rets) / (len(log_rets) - 1)
+        sigma_step = max(1e-4, math.sqrt(max(0.0, var_r)))
+    else:
+        sigma_step = 0.03
+
+    dt_days = 1.0
+    if len(candles) >= 2:
+        ts_span = float(candles[-1].get("ts", 0)) - float(candles[0].get("ts", 0))
+        dt_sec = ts_span / max(1, len(candles) - 1)
+        if dt_sec >= 300.0:
+            dt_days = max(1.0 / 24.0, dt_sec / 86400.0)
+
+    ann_vol_pct = round(sigma_step * math.sqrt(365.0 / dt_days) * 100.0, 1)
+
+    if range_pct <= 0.0 or range_pct >= 99.0:
+        return {"survival_7d_pct": 100.0, "annualized_vol_pct": ann_vol_pct}
+
+    frac = min(0.95, max(0.02, range_pct / 100.0))
+    barrier_b = math.log(1.0 + frac)
+    sigma_h = max(1e-6, sigma_step * math.sqrt(horizon_days / dt_days))
+
+    # Double-barrier reflection principle series
+    prob = 0.0
+    for k in range(-2, 3):
+        sign = 1.0 if (k % 2 == 0) else -1.0
+        prob += sign * (_norm_cdf(((2 * k + 1) * barrier_b) / sigma_h) - _norm_cdf(((2 * k - 1) * barrier_b) / sigma_h))
+
+    surv_pct = round(min(99.9, max(0.5, prob * 100.0)), 1)
+    return {"survival_7d_pct": surv_pct, "annualized_vol_pct": ann_vol_pct}
+
+
 def simulate_lp_position(
     candles: list[dict[str, float]],
     capital_usd: float = 1000.0,
@@ -128,6 +178,7 @@ def simulate_lp_position(
     share_cap = min(0.25, (capital_usd / effective_tvl) * conc_multiplier)
     denom_be = max(1e-9, in_range_count * fee_rate * share_cap)
     break_even_vol = round(abs(last["il_usd"]) / denom_be, 2) if abs(last["il_usd"]) > 0 and in_range_count > 0 else 0.0
+    fp = compute_clmm_first_passage_survival(candles, 0.0 if is_full_range else range_pct, horizon_days=7.0)
 
     return {
         "assumptions": {
@@ -157,6 +208,8 @@ def simulate_lp_position(
             "lp_vs_hodl_5050_usd": round(last["lp_net_value"] - last["hodl_5050_value"], 2),
             "fees_offset_il": last["cum_fees_usd"] >= abs(last["il_usd"]),
             "break_even_candle_volume_usd": break_even_vol,
+            "forward_7d_survival_pct": fp["survival_7d_pct"],
+            "annualized_vol_pct": fp["annualized_vol_pct"],
         },
         "series": series,
     }
@@ -191,6 +244,7 @@ def optimize_lp_range(
                 "net_lp_return_pct": s["net_lp_return_pct"],
                 "lp_vs_hodl_5050_usd": s["lp_vs_hodl_5050_usd"],
                 "fees_offset_il": s["fees_offset_il"],
+                "forward_7d_survival_pct": s["forward_7d_survival_pct"],
             }
         )
     best = max(frontier, key=lambda r: r["net_lp_value_usd"])

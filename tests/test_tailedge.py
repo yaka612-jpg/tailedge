@@ -160,6 +160,8 @@ class QuantEngineUnitTests(unittest.TestCase):
         self.assertTrue(twap["available"])
         self.assertEqual(twap["optimal_chunk_usd"], 500.0)
         self.assertGreater(twap["savings_usd"], 50.0)
+        self.assertIn("almgren_chriss", twap)
+        self.assertGreaterEqual(twap["almgren_chriss"]["optimal_chunks"], 1)
 
     def test_clmm_and_full_range_impermanent_loss_math(self) -> None:
         # Exact theoretical full-range IL at 2x price move: 2*sqrt(2)/(1+2) - 1 = -5.719%
@@ -193,6 +195,9 @@ class QuantEngineUnitTests(unittest.TestCase):
             fee_tier_pct=0.25,
             pool_tvl_usd=500_000.0,
         )
+        by_rng = {r["range_pct"]: r["forward_7d_survival_pct"] for r in opt["frontier"]}
+        self.assertLessEqual(by_rng[10.0], by_rng[50.0])
+        self.assertEqual(by_rng[0.0], 100.0)
         self.assertEqual(len(opt["frontier"]), 7)
         self.assertIn(opt["optimal_range_pct"], [5.0, 10.0, 15.0, 25.0, 35.0, 50.0, 0.0])
 

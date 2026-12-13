@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import ssl
 import urllib.error
@@ -226,8 +227,11 @@ def _extract_routes(quote: dict[str, Any]) -> list[str]:
 def compute_optimal_twap_split(
     ladder: list[dict[str, Any]],
     target_size_usd: float = 10000.0,
+    hourly_vol_pct: float = 1.8,
+    chunk_interval_min: float = 5.0,
+    risk_aversion: float = 1.0,
 ) -> dict[str, Any]:
-    """Compute optimal TWAP order-splitting plan from live Jupiter slippage rungs."""
+    """Compute optimal TWAP & Almgren-Chriss (2001) volatility-adjusted execution split."""
     valid = sorted(
         [r for r in ladder if r.get("status") == "ok" and r.get("one_way_slippage_bps") is not None and r.get("size_usd", 0) > 0],
         key=lambda r: float(r["size_usd"]),
@@ -276,4 +280,39 @@ def compute_optimal_twap_split(
 
     if not best:
         return {"available": False, "summary": "Order size is already at the smallest measured ladder rung."}
+
+    # Almgren-Chriss (2001) Optimal Execution: minimize Impact(N) + Timing Volatility Risk(N)
+    q1, bps1 = float(valid[0]["size_usd"]), max(0.5, float(valid[0]["one_way_slippage_bps"]))
+    q2, bps2 = float(valid[-1]["size_usd"]), max(0.5, float(valid[-1]["one_way_slippage_bps"]))
+    if q2 > q1 and bps2 > bps1:
+        gamma = max(0.15, min(1.5, math.log(bps2 / bps1) / math.log(q2 / q1)))
+    else:
+        gamma = 0.5
+    alpha = bps1 / ((q1 / 1000.0) ** gamma)
+    sigma_hr = max(0.001, hourly_vol_pct / 100.0)
+
+    ac_best: dict[str, Any] | None = None
+    for n in range(1, 26):
+        q = target_sz / n
+        est_bps = max(0.5, alpha * ((q / 1000.0) ** gamma))
+        imp_usd = target_sz * (2.0 * est_bps / 10000.0) + 0.01 * n
+        t_hr = ((n - 1) * chunk_interval_min) / 60.0
+        vol_risk_usd = risk_aversion * target_sz * sigma_hr * math.sqrt(t_hr / 3.0)
+        total_j = imp_usd + vol_risk_usd
+        if ac_best is None or total_j < ac_best["total_ac_cost_usd"]:
+            horizon_m = round((n - 1) * chunk_interval_min, 1)
+            ac_best = {
+                "optimal_chunks": n,
+                "chunk_usd": round(q, 2),
+                "horizon_min": horizon_m,
+                "impact_cost_usd": round(imp_usd, 2),
+                "timing_risk_usd": round(vol_risk_usd, 2),
+                "total_ac_cost_usd": round(total_j, 2),
+                "power_law_gamma": round(gamma, 2),
+                "summary": (
+                    f"Almgren-Chriss Optimal: {n} × ${q:,.0f} over {horizon_m:.0f}m "
+                    f"(Impact ${imp_usd:,.2f} + Vol Risk ${vol_risk_usd:,.2f})."
+                ),
+            }
+    best["almgren_chriss"] = ac_best
     return best

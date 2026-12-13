@@ -195,7 +195,8 @@ async function loadSlippageLadder() {
     const twap = res.twap_plan;
     if (twapBox && twap && twap.available) {
       twapBox.classList.remove("hidden");
-      $("twapPlanText").textContent = twap.summary;
+      const acLine = twap.almgren_chriss?.summary ? `\n${twap.almgren_chriss.summary}` : "";
+      $("twapPlanText").innerHTML = `${escapeHtml(twap.summary)}${acLine ? `<div style="margin-top:4px;color:#93c5fd;">${escapeHtml(twap.almgren_chriss.summary)}</div>` : ""}`;
       const btn = $("applyTwapBtn");
       btn.onclick = () => {
         $("btCapital").value = String(twap.target_size_usd);
@@ -330,7 +331,7 @@ async function runLpSimulation() {
     $("lpNetVal").className = `kpi-val ${s.net_lp_return_pct >= 0 ? "pos" : "neg"}`;
     $("lpFees").textContent = `+${fmtUsd(s.cumulative_fees_usd)}`;
     $("lpIl").textContent = `${fmtUsd(s.impermanent_loss_usd)} (${s.impermanent_loss_pct}%)`;
-    $("lpInRange").textContent = `${s.time_in_range_pct}%`;
+    $("lpInRange").textContent = `${s.time_in_range_pct}% · 7d ${s.forward_7d_survival_pct ?? "—"}%`;
     $("lpVsHodl").textContent = `${s.lp_vs_hodl_5050_usd >= 0 ? "+" : ""}${fmtUsd(s.lp_vs_hodl_5050_usd)}`;
     $("lpVsHodl").className = `kpi-val ${s.lp_vs_hodl_5050_usd >= 0 ? "pos" : "neg"}`;
     $("lpBreakEvenVol").textContent = s.break_even_candle_volume_usd > 0 ? fmtUsd(s.break_even_candle_volume_usd) : "$0";
@@ -366,6 +367,7 @@ async function runLpSimulation() {
         tr.innerHTML = `
           <td><strong>${escapeHtml(row.label)}</strong> ${isBest ? '<span class="tag" style="margin-left:6px;">Optimal</span>' : ""}</td>
           <td>${row.time_in_range_pct}%</td>
+          <td class="mono">${row.forward_7d_survival_pct ?? "—"}%</td>
           <td class="pos">+${fmtUsd(row.cumulative_fees_usd)}</td>
           <td class="neg">${fmtUsd(row.impermanent_loss_usd)}</td>
           <td class="${row.net_lp_return_pct >= 0 ? "pos" : "neg"}"><strong>${fmtPct(row.net_lp_return_pct)}</strong></td>
