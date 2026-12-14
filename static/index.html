@@ -16,8 +16,8 @@
         <span class="tag">Solana Quant Lab</span>
       </a>
       <nav class="nav">
-        <button id="tabBacktest" class="tab-btn active" type="button">1. Backtester &amp; Slippage</button>
-        <button id="tabLp" class="tab-btn" type="button">2. LP &amp; Impermanent Loss</button>
+        <button id="tabBacktest" class="tab-btn active" type="button">1. Strategy &amp; Slippage</button>
+        <button id="tabLp" class="tab-btn" type="button">2. LP Fee vs Loss</button>
         <button id="tabPaper" class="tab-btn" type="button">3. Paper Log (<span id="paperCount">0</span>)</button>
         <button id="connectWalletBtn" class="wallet-btn" type="button">Connect Phantom</button>
       </nav>
@@ -38,19 +38,22 @@
       </div>
 
       <div class="scenario-bar">
-        <span class="muted" style="font-weight:700;text-transform:uppercase;font-size:0.74rem;letter-spacing:0.05em;">1-Click Quant Scenarios:</span>
-        <button id="scBonkSlip" class="scenario-btn" type="button">🔥 BONK $10k Slippage Stress</button>
-        <button id="scBomeStop" class="scenario-btn" type="button">🛡️ BOME Crash + Stop-Loss</button>
-        <button id="scOptimalLp" class="scenario-btn" type="button">🎯 Optimal LP Frontier</button>
+        <span class="muted" style="font-weight:700;text-transform:uppercase;font-size:0.74rem;letter-spacing:0.05em;">Try in 1 Click:</span>
+        <button id="scBonkSlip" class="scenario-btn" type="button">🔥 $10k Slippage Check (BONK)</button>
+        <button id="scBomeStop" class="scenario-btn" type="button">🛡️ Crash Stop-Loss Test (BOME)</button>
+        <button id="scOptimalLp" class="scenario-btn" type="button">🎯 Auto-Find Best LP Range</button>
       </div>
 
       <div id="tokenPills" class="pills"></div>
 
-      <div class="row-flex" style="margin-bottom:12px;">
-        <input id="customMintInput" class="input mono" style="flex:1;min-width:260px;" placeholder="Paste any Solana token mint (including long-tail pools)..." />
-        <button id="loadMintBtn" class="btn" type="button">Load Token &amp; Pools</button>
-        <select id="poolSelect" class="select" style="flex:1;min-width:240px;"></select>
-      </div>
+      <details style="margin-bottom:10px;">
+        <summary class="muted" style="cursor:pointer;font-weight:600;font-size:0.82rem;">▸ Custom Solana Token Mint or Pool Override</summary>
+        <div class="row-flex" style="margin-top:8px;">
+          <input id="customMintInput" class="input mono" style="flex:1;min-width:260px;" placeholder="Paste any Solana token mint (including long-tail pools)..." />
+          <button id="loadMintBtn" class="btn" type="button">Load Token &amp; Pools</button>
+          <select id="poolSelect" class="select" style="flex:1;min-width:240px;"></select>
+        </div>
+      </details>
 
       <div class="ticker-ribbon" id="tokenKpis">
         <div class="ticker-item"><div class="kpi-label">Live Price</div><div class="ticker-val" id="kpiPrice">—</div></div>
@@ -109,62 +112,68 @@
             </div>
           </details>
 
+          <div id="btPlainVerdict" class="plain-verdict hidden"></div>
           <div id="btRiskAlert" class="notice hidden" style="margin-bottom:10px;"></div>
 
           <div class="kpi-grid">
             <div class="kpi">
-              <div class="kpi-label">Net Return (After Costs)</div>
+              <div class="kpi-label">Take-Home Return (After Fees)</div>
               <div class="kpi-val" id="btNetRet">—</div>
-              <div class="kpi-sub" id="btDragSub">Ideal — · Drag —</div>
+              <div class="kpi-sub" id="btDragSub">Ideal — · Cost Drag —</div>
             </div>
             <div class="kpi">
-              <div class="kpi-label">HODL Benchmark</div>
+              <div class="kpi-label">vs Buy &amp; Hold</div>
               <div class="kpi-val" id="btHodlRet">—</div>
-              <div class="kpi-sub" id="btAlphaSub">Alpha —</div>
+              <div class="kpi-sub" id="btAlphaSub">Edge —</div>
             </div>
             <div class="kpi">
-              <div class="kpi-label">Max Drawdown</div>
+              <div class="kpi-label">Worst Drop (Max Drawdown)</div>
               <div class="kpi-val neg" id="btMaxDd">—</div>
               <div class="kpi-sub" id="btSlSub">Stop-loss —</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">95% VaR / CVaR</div>
-              <div class="kpi-val neg" id="btVarCvar" style="font-size:1.05rem;">—</div>
-              <div class="kpi-sub" id="btCvarUsdSub">Worst 5% tail</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">Sharpe / Sortino</div>
-              <div class="kpi-val" id="btSharpe">—</div>
-              <div class="kpi-sub" id="btTradesSub">Trades —</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">Half-Kelly Sizing</div>
-              <div class="kpi-val pos" id="btKelly">—</div>
-              <div class="kpi-sub">Max safe allocation</div>
             </div>
           </div>
 
           <div class="chart-wrap">
             <div class="chart-legend">
-              <span><span class="dot" style="background:#10b981;"></span>Net Equity (Fee + Slippage)</span>
+              <span><span class="dot" style="background:#10b981;"></span>Take-Home Equity (After Fees)</span>
               <span><span class="dot" style="background:#94a3b8;"></span>Ideal Equity (0 Cost)</span>
-              <span><span class="dot" style="background:#38bdf8;"></span>HODL Benchmark</span>
+              <span><span class="dot" style="background:#38bdf8;"></span>Buy &amp; Hold</span>
             </div>
-            <svg id="btChartSvg" viewBox="0 0 760 250" width="100%" height="250"></svg>
+            <svg id="btChartSvg" viewBox="0 0 760 240" width="100%" height="240"></svg>
           </div>
 
-          <div style="margin-top:14px;">
-            <div class="row-flex" style="justify-content:space-between;margin-bottom:6px;">
-              <h3 style="margin:0;">Recent Simulated Fills (Auditable Cost Breakdown)</h3>
-              <button id="exportCsvBtn" class="btn-ghost" type="button" style="padding:5px 10px;font-size:0.78rem;">Export CSV</button>
+          <details style="margin-top:12px;">
+            <summary class="muted" style="cursor:pointer;font-weight:600;font-size:0.84rem;">🔬 View Pro Quant Risk Metrics (VaR, Sortino, Half-Kelly) &amp; Trade Fills</summary>
+            <div class="kpi-grid" style="margin-top:10px;">
+              <div class="kpi">
+                <div class="kpi-label">95% VaR / CVaR</div>
+                <div class="kpi-val neg" id="btVarCvar" style="font-size:1.05rem;">—</div>
+                <div class="kpi-sub" id="btCvarUsdSub">Worst 5% tail</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Sharpe / Sortino</div>
+                <div class="kpi-val" id="btSharpe">—</div>
+                <div class="kpi-sub" id="btTradesSub">Trades —</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Half-Kelly Sizing</div>
+                <div class="kpi-val pos" id="btKelly">—</div>
+                <div class="kpi-sub">Max safe allocation</div>
+              </div>
             </div>
-            <div style="max-height:210px;overflow:auto;">
-              <table>
-                <thead><tr><th>Date</th><th>Side</th><th>Market</th><th>Fill</th><th>Fee ($)</th><th>Slippage ($)</th><th>Equity ($)</th></tr></thead>
-                <tbody id="btTradesBody"></tbody>
-              </table>
+            <div style="margin-top:12px;">
+              <div class="row-flex" style="justify-content:space-between;margin-bottom:6px;">
+                <h3 style="margin:0;">Simulated Trade Fills (Auditable Cost Breakdown)</h3>
+                <button id="exportCsvBtn" class="btn-ghost" type="button" style="padding:5px 10px;font-size:0.78rem;">⬇ Export CSV</button>
+              </div>
+              <div style="max-height:200px;overflow:auto;">
+                <table>
+                  <thead><tr><th>Date</th><th>Side</th><th>Market</th><th>Fill</th><th>Fee ($)</th><th>Slippage ($)</th><th>Equity ($)</th></tr></thead>
+                  <tbody id="btTradesBody"></tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          </details>
         </div>
 
         <!-- LIVE JUPITER SLIPPAGE LADDER -->
@@ -178,12 +187,13 @@
             <thead><tr><th>Size ($)</th><th>RT Cost</th><th>1-Way bps</th><th>Venues</th></tr></thead>
             <tbody id="ladderBody"></tbody>
           </table>
-          <div id="twapPlanBox" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);font-size:0.82rem;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-              <strong style="color:#34d399;letter-spacing:0.03em;text-transform:uppercase;font-size:0.72rem;">⚡ Optimal TWAP Split</strong>
-              <button id="applyTwapBtn" class="btn-ghost" type="button" style="padding:3px 9px;font-size:0.74rem;">Apply Split Slippage</button>
+          <div id="twapPlanBox" class="hidden" style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);font-size:0.84rem;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+              <strong style="color:#34d399;letter-spacing:0.03em;text-transform:uppercase;font-size:0.74rem;">💡 Smart Order Split Advice</strong>
+              <button id="applyTwapBtn" class="btn" type="button" style="padding:5px 10px;font-size:0.76rem;">✨ Apply Smart Split</button>
             </div>
-            <div id="twapPlanText" style="color:#d1fae5;line-height:1.4;"></div>
+            <div id="twapPlanText" style="color:#e2e8f0;line-height:1.45;"></div>
+            <div id="acBarsWrap" class="ac-bars" style="margin-top:8px;"></div>
           </div>
           <div id="rpcFlagsBox" class="muted" style="margin-top:12px;"></div>
           <div class="attribution">
@@ -243,6 +253,8 @@
           <button id="runLpBtn" class="btn" type="button">Simulate LP Position</button>
           <button id="applyOptimalLpBtn" class="btn-ghost" type="button">✨ Auto-Apply Optimal Range</button>
         </div>
+
+        <div id="lpPlainVerdict" class="plain-verdict hidden"></div>
 
         <div class="kpi-grid-4">
           <div class="kpi"><div class="kpi-label">Net LP Value</div><div class="kpi-val" id="lpNetVal">—</div></div>

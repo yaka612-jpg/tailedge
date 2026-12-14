@@ -393,3 +393,35 @@ tr.selected-row { background: rgba(16, 185, 129, 0.13); }
 ::-webkit-scrollbar-track { background: var(--well); }
 ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.4); }
+
+/* Human-friendly plain verdict banner & visual order split bars */
+.plain-verdict {
+  padding: 11px 14px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #ecfdf5;
+}
+.plain-verdict.warn {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fef3c7;
+}
+.ac-bars {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.ac-bar-item {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 8px;
+  padding: 5px 8px;
+  text-align: center;
+  font-size: 0.74rem;
+  color: #bae6fd;
+  font-weight: 700;
+}

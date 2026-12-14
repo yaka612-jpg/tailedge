@@ -195,14 +195,26 @@ async function loadSlippageLadder() {
     const twap = res.twap_plan;
     if (twapBox && twap && twap.available) {
       twapBox.classList.remove("hidden");
-      const acLine = twap.almgren_chriss?.summary ? `\n${twap.almgren_chriss.summary}` : "";
-      $("twapPlanText").innerHTML = `${escapeHtml(twap.summary)}${acLine ? `<div style="margin-top:4px;color:#93c5fd;">${escapeHtml(twap.almgren_chriss.summary)}</div>` : ""}`;
+      const ac = twap.almgren_chriss || null;
+      const savedBps = Math.max(0, Number(twap.single_one_way_bps || 0) - Number(twap.split_one_way_bps || 0)).toFixed(1);
+      $("twapPlanText").innerHTML =
+        `Break <strong>${fmtUsd(twap.target_size_usd)}</strong> into <strong>${twap.num_chunks} smaller orders</strong> to drop slippage from <strong>${twap.single_one_way_bps} bps → ${twap.split_one_way_bps} bps</strong> (saves ~${savedBps} bps/trade).` +
+        (ac?.summary ? `<div style="margin-top:4px;font-size:0.76rem;color:#93c5fd;">Quant schedule: ${escapeHtml(ac.summary)}</div>` : "");
+      const barsEl = $("acBarsWrap");
+      if (barsEl) {
+        const weights = (ac && Array.isArray(ac.slice_weights_pct) && ac.slice_weights_pct.length)
+          ? ac.slice_weights_pct
+          : Array.from({ length: Math.min(4, twap.num_chunks || 3) }, () => Math.round(100 / Math.min(4, twap.num_chunks || 3)));
+        barsEl.innerHTML = weights.slice(0, 4).map((w, i) =>
+          `<div class="ac-bar-item" style="flex:${Math.max(15, Number(w))};">Order ${i + 1}<br>${Number(w).toFixed(0)}%</div>`
+        ).join("");
+      }
       const btn = $("applyTwapBtn");
       btn.onclick = () => {
         $("btCapital").value = String(twap.target_size_usd);
         $("btSlipBps").value = String(twap.split_one_way_bps);
         runBacktest();
-        showNotice(`Applied TWAP split (${twap.num_chunks} × ${fmtUsd(twap.optimal_chunk_usd)} → ${twap.split_one_way_bps} bps) to backtester.`, "success");
+        showNotice(`Applied Smart Order Split (${twap.num_chunks} × ${fmtUsd(twap.optimal_chunk_usd)} → ${twap.split_one_way_bps} bps).`, "success");
       };
     } else if (twapBox) {
       twapBox.classList.add("hidden");
@@ -251,6 +263,21 @@ async function runBacktest() {
     $("btVarCvar").textContent = `-${s.var_95_pct}% / -${s.cvar_95_pct}%`;
     $("btCvarUsdSub").textContent = `Tail loss ~${fmtUsd(s.cvar_95_usd)} / bar`;
     $("btKelly").textContent = `${s.half_kelly_pct}% cap`;
+
+    const pvEl = $("btPlainVerdict");
+    if (pvEl) {
+      pvEl.classList.remove("hidden");
+      if (s.slippage_guard_breached) {
+        pvEl.className = "plain-verdict warn";
+        pvEl.innerHTML = `<strong>⚠️ High Slippage Warning:</strong> Trading ${fmtUsd($("btCapital").value)} in a single order costs <strong>${res.backtest.assumptions.slippage_bps} bps</strong> per side. Click <strong>✨ Apply Smart Split</strong> on the right to lower your cost!`;
+      } else if (s.alpha_vs_hodl_pct > 0) {
+        pvEl.className = "plain-verdict";
+        pvEl.innerHTML = `<strong>✅ Plain-English Verdict:</strong> After real DEX fees &amp; slippage, this strategy returned <strong>${fmtPct(s.net_return_pct)}</strong> — beating simple Buy &amp; Hold by <strong>${fmtPct(s.alpha_vs_hodl_pct)}</strong>.`;
+      } else {
+        pvEl.className = "plain-verdict warn";
+        pvEl.innerHTML = `<strong>ℹ️ Plain-English Verdict:</strong> In this window, simple Buy &amp; Hold (<strong>${fmtPct(s.hodl_return_pct)}</strong>) beat active trading (<strong>${fmtPct(s.net_return_pct)}</strong>) after swap costs.`;
+      }
+    }
 
     const riskBox = $("btRiskAlert");
     const riskNotes = [];
@@ -337,6 +364,16 @@ async function runLpSimulation() {
     $("lpBreakEvenVol").textContent = s.break_even_candle_volume_usd > 0 ? fmtUsd(s.break_even_candle_volume_usd) : "$0";
     $("lpStatus").textContent = s.fees_offset_il ? "Fees Offset IL" : "IL Exceeded Fees";
     $("lpStatus").className = `kpi-val ${s.fees_offset_il ? "pos" : "warn-ink"}`;
+
+    const lpPv = $("lpPlainVerdict");
+    if (lpPv) {
+      lpPv.classList.remove("hidden");
+      lpPv.className = s.fees_offset_il ? "plain-verdict" : "plain-verdict warn";
+      const surv = s.forward_7d_survival_pct ?? "—";
+      lpPv.innerHTML = s.fees_offset_il
+        ? `<strong>✅ Good LP Range:</strong> Fees (<strong>+${fmtUsd(s.cumulative_fees_usd)}</strong>) beat impermanent loss, with an estimated <strong>${surv}%</strong> chance of staying in-range over the next 7 days.`
+        : `<strong>💡 Range Tip:</strong> Price swings cost more than fees here (7-day stay-in-range odds: <strong>${surv}%</strong>). Click <strong>✨ Auto-Apply Optimal Range</strong> above for a better balance.`;
+    }
 
     $("lpBoundsText").textContent = res.lp.assumptions.is_full_range
       ? `Full Range (0 → ∞) · Entry ${fmtUsd(s.entry_price_usd)}`
