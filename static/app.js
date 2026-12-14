@@ -196,9 +196,10 @@ async function loadSlippageLadder() {
     if (twapBox && twap && twap.available) {
       twapBox.classList.remove("hidden");
       const ac = twap.almgren_chriss || null;
-      const savedBps = Math.max(0, Number(twap.single_one_way_bps || 0) - Number(twap.split_one_way_bps || 0)).toFixed(1);
+      const singleBps = Number(twap.single_shot_bps ?? twap.single_one_way_bps ?? 0);
+      const savedBps = Math.max(0, singleBps - Number(twap.split_one_way_bps || 0)).toFixed(1);
       $("twapPlanText").innerHTML =
-        `Break <strong>${fmtUsd(twap.target_size_usd)}</strong> into <strong>${twap.num_chunks} smaller orders</strong> to drop slippage from <strong>${twap.single_one_way_bps} bps → ${twap.split_one_way_bps} bps</strong> (saves ~${savedBps} bps/trade).` +
+        `Break <strong>${fmtUsd(twap.target_size_usd)}</strong> into <strong>${twap.num_chunks} smaller orders</strong> to drop slippage from <strong>${singleBps} bps → ${twap.split_one_way_bps} bps</strong> (saves ~${savedBps} bps/trade).` +
         (ac?.summary ? `<div style="margin-top:4px;font-size:0.76rem;color:#93c5fd;">Quant schedule: ${escapeHtml(ac.summary)}</div>` : "");
       const barsEl = $("acBarsWrap");
       if (barsEl) {
