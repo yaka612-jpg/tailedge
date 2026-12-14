@@ -1,5 +1,7 @@
 # TailEdge — Execution-Aware Solana Quant Backtester & CLMM LP Optimizer
 
+- **Demo Video (1080p Full-HD Walkthrough):** https://youtu.be/31mlmL9j5mQ
+
 > **Test Solana long-tail trading strategies and concentrated LP positions against real CoinGecko DEX pool OHLCV, live Jupiter slippage, institutional risk math (VaR/CVaR, Sortino, Half-Kelly), and impermanent loss — before risking capital.**
 
 - **Live App:** https://tailedge.onrender.com
